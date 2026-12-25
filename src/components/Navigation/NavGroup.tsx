@@ -5,21 +5,10 @@ import { Icon, Tooltip } from '@devtron-labs/devtron-fe-common-lib'
 
 import { NavGroupProps } from './types'
 
-export const NavGroup = ({
-    title,
-    icon,
-    isSelected,
-    isExpanded,
-    to,
-    disabled,
-    onClick,
-    tooltip,
-    onHover,
-    showTooltip,
-}: NavGroupProps) => {
+export const NavGroup = ({ title, icon, isSelected, to, disabled, onClick, tooltip, showTooltip }: NavGroupProps) => {
     const shouldRenderNavLink = !!to
 
-    const className = `nav-group dc__transparent px-10 py-8 ${isSelected ? 'is-selected' : ''} ${isExpanded ? 'is-expanded' : ''} ${disabled ? 'dc__disabled' : ''}`
+    const className = `nav-group dc__transparent px-10 py-8 ${isSelected ? 'is-selected' : ''} ${disabled ? 'dc__disabled' : ''}`
 
     const content = (
         <span className="nav-group__icon-container flex p-8 br-8">
@@ -36,7 +25,7 @@ export const NavGroup = ({
     }
 
     return (
-        <div className="flex" onMouseEnter={() => onHover?.(true)} onMouseLeave={() => onHover?.(false)}>
+        <div className="flex">
             <Tooltip
                 alwaysShowTippyOnHover={showTooltip}
                 content={showTooltip ? tooltip || (disabled ? `Coming Soon - ${title}` : title) : null}
@@ -46,6 +35,7 @@ export const NavGroup = ({
                 {shouldRenderNavLink ? (
                     <NavLink
                         to={to}
+                        aria-label={title}
                         className={({ isActive }) => `${className} ${isActive ? 'is-selected' : ''}`}
                         aria-disabled={disabled}
                         onClick={handleNavLinkClick}

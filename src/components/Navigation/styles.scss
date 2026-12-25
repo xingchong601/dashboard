@@ -1,36 +1,27 @@
 .navigation {
-    $navigation-expanded-width: 224px;
+    display: grid;
+    grid-template-columns: 56px clamp(184px, 19vw, 224px);
+    height: 100vh;
+    min-height: 0;
 
     &__default {
-        grid-template-rows: 56px repeat(auto-fill, 52px);
-        background-image: var(--devtron-bg);
-        background-size: 100vw 100vh;
-        background-repeat: no-repeat;
-        z-index: calc(#{var(--navigation-index)} + 1);
-
-        &.is-expanded {
-            background-image: linear-gradient(
-                    90deg,
-                    var(--sidenav-bg-section-expanded) 0%,
-                    var(--sidenav-bg-section-expanded) 100%
-                ),
-                var(--devtron-bg);
-        }
+        grid-template-rows: 56px;
+        grid-auto-rows: 52px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        scrollbar-width: none;
+        background:
+            linear-gradient(90deg, var(--sidenav-bg-section-expanded) 0%, var(--sidenav-bg-section-expanded) 100%),
+            var(--devtron-bg) 0 / 100vw 100vh no-repeat;
     }
 
     &__expanded {
-        width: #{$navigation-expanded-width};
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
         background:
             linear-gradient(90deg, var(--sidenav-bg-subsection) 0%, var(--sidenav-bg-subsection) 100%),
             var(--devtron-bg) -56px / 100vw 100vh no-repeat;
-        z-index: var(--navigation-index);
-
-        &__backdrop {
-            height: 100%;
-            width: calc(100vw - 100% - #{$navigation-expanded-width});
-            transform: translateX(calc(100vw - 100%));
-            z-index: var(--modal-index);
-        }
     }
 
     &__small-dt-logo {
@@ -45,22 +36,11 @@
         &:not([aria-disabled='true']) {
             &:focus .nav-group__icon-container,
             &:hover .nav-group__icon-container {
-                background-color: var(--sidenav-bg-section-collapsed-hover);
+                background-color: var(--sidenav-bg-section-expanded-hover);
             }
 
             &.is-selected .nav-group__icon-container {
-                background-color: var(--sidenav-bg-section-collapsed-selected);
-            }
-
-            &.is-expanded {
-                &:focus .nav-group__icon-container,
-                &:hover .nav-group__icon-container {
-                    background-color: var(--sidenav-bg-section-expanded-hover);
-                }
-
-                &.is-selected .nav-group__icon-container {
-                    background-color: var(--sidenav-bg-section-expanded-selected);
-                }
+                background-color: var(--sidenav-bg-section-expanded-selected);
             }
         }
     }

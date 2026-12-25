@@ -27,7 +27,6 @@ import {
     IconsProps,
     InfoBlockVariant,
     InfoBlockVariantType,
-    refresh,
     VARIANT_TO_BG_MAP,
     VARIANT_TO_ICON_COLOR_MAP,
 } from '@devtron-labs/devtron-fe-common-lib'
@@ -81,14 +80,14 @@ export const getBannerConfig = ({
     switch (bannerVariant) {
         case BannerVariant.ONLINE:
             return {
-                text: 'You’re back online!',
+                text: 'Devtron connection restored.',
                 icon: null,
                 rootClassName: 'bcg-5',
             }
 
         case BannerVariant.OFFLINE:
             return {
-                text: 'You’re offline! Please check your internet connection.',
+                text: 'Cannot reach Devtron. Retrying automatically.',
                 icon: 'ic-disconnected',
                 rootClassName: 'bcr-5',
             }
@@ -131,6 +130,7 @@ export const getButtonConfig = (
     bannerView: BannerVariant,
     handleOpenLicenseDialog: () => void,
     handleAppUpdate: () => void,
+    retry: () => void,
 ): ButtonProps<ButtonComponentType> | null => {
     switch (bannerView) {
         case BannerVariant.OFFLINE:
@@ -140,7 +140,7 @@ export const getButtonConfig = (
                 variant: ButtonVariantType.text,
                 size: ComponentSizeType.xxs,
                 dataTestId: 'banner-offline-reload',
-                onClick: refresh,
+                onClick: retry,
                 style: ButtonStyleType.neutralN0,
             }
         case BannerVariant.VERSION_UPDATE:

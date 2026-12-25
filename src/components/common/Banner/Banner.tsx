@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
     AnimatePresence,
@@ -85,13 +85,13 @@ export const Banner = () => {
     )
     const onlineTimer = useRef<ReturnType<typeof setTimeout>>(null)
 
-    const onOnline = () => {
+    const onOnline = useCallback(() => {
         clearTimeout(onlineTimer.current)
         setShowOnlineBanner(true)
         onlineTimer.current = setTimeout(() => setShowOnlineBanner(false), ONLINE_BANNER_TIMEOUT)
-    }
+    }, [])
 
-    const isOnline = useOnline({ onOnline })
+    const { isOnline, retry } = useOnline({ onOnline })
 
     useEffect(
         () => () => {
@@ -144,7 +144,7 @@ export const Banner = () => {
         microservice: incompatibleService,
     })
 
-    const actionButtons = getButtonConfig(bannerVariant, handleOpenLicenseDialog, handleAppUpdate)
+    const actionButtons = getButtonConfig(bannerVariant, handleOpenLicenseDialog, handleAppUpdate, retry)
     const baseClassName = `w-100 ${config?.rootClassName || ''} ${getBannerTextColor(bannerVariant)} ${config?.isDismissible ? 'dc__grid banner--row dc__column-gap-16' : 'flex'}`
 
     const shouldShowActionButton = () => {

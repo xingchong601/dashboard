@@ -22,7 +22,6 @@ import * as Sentry from '@sentry/browser'
 
 import {
     AboutDevtronDialog,
-    animate,
     AppThemeType,
     BASE_ROUTES,
     BaseConfirmationModal,
@@ -46,7 +45,6 @@ import {
     ModuleNameMap,
     ModuleStatus,
     motion,
-    noop,
     ServerErrors,
     showError,
     SidePanelConfig,
@@ -95,7 +93,7 @@ import { ParsedTabsData } from '../DynamicTabs/types'
 import { importComponentFromFELibrary, setActionWithExpiry } from '../helpers/Helpers'
 import { SidePanel } from '../SidePanel'
 import { ErrorBoundary } from '..'
-import { ENVIRONMENT_DATA_FALLBACK, INITIAL_ENV_DATA_STATE, NAVBAR_WIDTH } from './constants'
+import { ENVIRONMENT_DATA_FALLBACK, INITIAL_ENV_DATA_STATE } from './constants'
 import { AutomationAndEnablementRouter, RedirectUserWithSentry } from './NavRoutes.components'
 import { EnvironmentDataStateType, NavigationRoutesTypes } from './types'
 import UpgradeToOSSPlusDialog from './UpgradeToOSSPlusDialog'
@@ -179,20 +177,6 @@ const NavigationRoutes = ({ reloadVersionConfig }: Readonly<NavigationRoutesType
         reinitialize: false,
     })
     const asideWidth = useMotionValue(0)
-    const navBarWidth = useMotionValue(0)
-
-    useEffect(() => {
-        if (pageState === ViewType.FORM) {
-            const controls = animate(navBarWidth, NAVBAR_WIDTH, {
-                duration: 0.3,
-                ease: 'easeOut',
-                delay: 0.6,
-            })
-
-            return controls.stop
-        }
-        return noop
-    }, [pageState])
 
     const [tempAppWindowConfig, setTempAppWindowConfig] = useState<TempAppWindowConfig>({
         open: false,
@@ -490,9 +474,9 @@ const NavigationRoutes = ({ reloadVersionConfig }: Readonly<NavigationRoutesType
 
     const isOnboardingPage = location.pathname.includes(BASE_ROUTES.GETTING_STARTED)
 
-    const gridTemplateColumns = !isOnboardingPage
-        ? useMotionTemplate`${navBarWidth}px 1fr ${asideWidth}px`
-        : useMotionTemplate`1fr ${asideWidth}px`
+    const pageColumns = useMotionTemplate`max-content minmax(0, 1fr) ${asideWidth}px`
+    const onboardingColumns = useMotionTemplate`minmax(0, 1fr) ${asideWidth}px`
+    const gridTemplateColumns = isOnboardingPage ? onboardingColumns : pageColumns
 
     const handleOpenLicenseInfoDialog = (
         initialDialogTab?: LicenseInfoDialogType.ABOUT | LicenseInfoDialogType.LICENSE,

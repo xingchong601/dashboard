@@ -19,98 +19,63 @@ import { useEffect, useRef, useState } from 'react'
 import { noop, useMainContext } from '@devtron-labs/devtron-fe-common-lib'
 
 import { INTERNET_CONNECTIVITY_INTERVAL } from '../constants'
-import { getFallbackInternetConnectivity, getInternetConnectivity } from './service'
+import { checkDevtronHealth } from './service'
+
+const RETRY_INTERVAL = 5000
+const REQUEST_TIMEOUT = 5000
 
 export const useOnline = ({ onOnline = noop }: { onOnline?: () => void }) => {
-    const [online, setOnline] = useState(structuredClone(navigator.onLine))
-    const abortControllerRef = useRef<AbortController>(new AbortController())
-    const timeoutRef = useRef<NodeJS.Timeout>(null)
     const { isAirgapped } = useMainContext()
-
-    const hideInternetConnectivityBanner = isAirgapped || window._env_.FEATURE_INTERNET_CONNECTIVITY_ENABLE
-
-    const handleClearTimeout = () => {
-        if (timeoutRef.current) {
-            clearTimeout(timeoutRef.current)
-        }
-        abortControllerRef.current.abort()
-    }
-
-    const onConnectivitySuccess = (checkConnectivity) => {
-        setOnline((prev) => {
-            if (!prev) onOnline()
-            return true
-        })
-        timeoutRef.current = setTimeout(checkConnectivity, INTERNET_CONNECTIVITY_INTERVAL)
-    }
-
-    const checkConnectivity = async () => {
-        if (hideInternetConnectivityBanner) return
-
-        handleClearTimeout()
-        const controller = new AbortController()
-        abortControllerRef.current = controller
-
-        try {
-            await getFallbackInternetConnectivity({
-                controller: abortControllerRef.current,
-            })
-            onConnectivitySuccess(checkConnectivity)
-        } catch {
-            if (abortControllerRef.current.signal.aborted) {
-                if (timeoutRef.current) {
-                    timeoutRef.current = setTimeout(checkConnectivity, INTERNET_CONNECTIVITY_INTERVAL)
-                }
-                return
-            }
-            const fallbackController = new AbortController()
-            abortControllerRef.current = fallbackController
-            try {
-                await getInternetConnectivity({
-                    controller: abortControllerRef.current,
-                })
-                onConnectivitySuccess(checkConnectivity)
-            } catch {
-                if (!abortControllerRef.current.signal.aborted) {
-                    setOnline(false)
-                } else if (timeoutRef.current) {
-                    timeoutRef.current = setTimeout(checkConnectivity, INTERNET_CONNECTIVITY_INTERVAL)
-                }
-            }
-        }
-    }
-
-    const handleOffline = () => {
-        handleClearTimeout()
-        setOnline(false)
-    }
-
-    const handleOnline = async () => {
-        // Verify connectivity when browser reports online
-        await checkConnectivity()
-    }
+    const disabled = isAirgapped || window._env_?.FEATURE_INTERNET_CONNECTIVITY_ENABLE
+    const [isOnline, setIsOnline] = useState(true)
+    const retryRef = useRef<() => void>(noop)
 
     useEffect(() => {
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises
-        handleOnline()
-    }, [])
-
-    useEffect(() => {
-        if (hideInternetConnectivityBanner) {
+        if (disabled) {
+            setIsOnline(true)
             return noop
         }
-        window.addEventListener('online', handleOnline)
-        window.addEventListener('offline', handleOffline)
+
+        let failures = 0
+        let timer: ReturnType<typeof setTimeout>
+        let current: AbortController | null = null
+
+        // A network change is a hint. Local Devtron can still be reachable without Internet.
+        const retry = () => {
+            clearTimeout(timer)
+            current?.abort()
+            const request = new AbortController()
+            current = request
+            const timeout = setTimeout(() => request.abort(), REQUEST_TIMEOUT)
+            const finish = (healthy: boolean) => {
+                clearTimeout(timeout)
+                // Ignore superseded requests, including those cancelled on unmount.
+                if (request !== current) return
+                current = null
+                const wasOffline = failures >= 2
+                failures = healthy ? 0 : failures + 1
+                setIsOnline(failures < 2)
+                if (healthy && wasOffline) onOnline()
+                timer = setTimeout(retry, healthy ? INTERNET_CONNECTIVITY_INTERVAL : RETRY_INTERVAL)
+            }
+
+            checkDevtronHealth(request.signal).then(finish, () => finish(false))
+        }
+
+        retryRef.current = retry
+        window.addEventListener('online', retry)
+        window.addEventListener('offline', retry)
+        retry()
 
         return () => {
-            if (timeoutRef.current) {
-                clearTimeout(timeoutRef.current)
-            }
-            window.removeEventListener('offline', handleOffline)
-            window.removeEventListener('online', handleOnline)
-            abortControllerRef.current.abort()
+            clearTimeout(timer)
+            current?.abort()
+            current = null
+            retryRef.current = noop
+            window.removeEventListener('online', retry)
+            window.removeEventListener('offline', retry)
         }
-    }, [isAirgapped])
+    }, [disabled, onOnline])
 
-    return online
+    return { isOnline, retry: () => retryRef.current() }
 }

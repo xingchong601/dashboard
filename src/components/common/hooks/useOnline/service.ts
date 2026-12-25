@@ -14,32 +14,18 @@
  * limitations under the License.
  */
 
-import { Routes } from '@Config/constants'
+import { DevtronHealthResponse } from './types'
 
-import { INTERNET_CONNECTIVITY_INTERVAL } from '../constants'
-import { CheckConnectivityParamsType, FetchConnectivityParamsType } from './types'
-
-const fetchWithTimeout = ({ url, options, controller }: FetchConnectivityParamsType): Promise<any> => {
-    const timeoutId = setTimeout(() => controller.abort(), INTERNET_CONNECTIVITY_INTERVAL)
-
-    return fetch(url, { ...options, signal: controller.signal }).finally(() => {
-        clearTimeout(timeoutId)
+export const checkDevtronHealth = async (signal: AbortSignal): Promise<boolean> => {
+    const response = await fetch('/health', {
+        signal,
+        mode: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
     })
-}
+    if (!response.ok) return false
 
-export const getFallbackInternetConnectivity = ({ controller }: CheckConnectivityParamsType): Promise<any> =>
-    fetchWithTimeout({
-        url: 'https://www.google.com/favicon.ico',
-        options: {
-            method: 'HEAD',
-            mode: 'no-cors',
-        },
-        controller,
-    })
-
-export const getInternetConnectivity = ({ controller }: CheckConnectivityParamsType): Promise<any> => {
-    const baseUrl = window._env_?.CENTRAL_API_ENDPOINT ?? 'https://api.devtron.ai'
-    const url = `${baseUrl}/${Routes.HEALTH}`
-
-    return fetchWithTimeout({ url, options: {}, controller })
+    // A proxy can serve the dashboard HTML with status 200 when the API is unreachable.
+    const health: DevtronHealthResponse = await response.json()
+    return health?.code === 200 && health.result === 'OK'
 }

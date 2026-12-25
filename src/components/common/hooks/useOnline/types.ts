@@ -14,10 +14,7 @@
  * limitations under the License.
  */
 
-export interface FetchConnectivityParamsType {
-    url: string
-    options: RequestInit
-    controller: AbortController
+export interface DevtronHealthResponse {
+    code: number
+    result: string
 }
-
-export interface CheckConnectivityParamsType extends Pick<FetchConnectivityParamsType, 'controller'> {}

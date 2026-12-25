@@ -14,17 +14,15 @@
  * limitations under the License.
  */
 
-import { MouseEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 
 import {
-    AnimatePresence,
     handleAnalyticsEvent,
     IS_PLATFORM_MAC_OS,
     KeyboardShortcut,
     ModuleNameMap,
     ModuleStatus,
-    motion,
     NavigationGroupType,
     ROUTER_URLS,
     SearchBar,
@@ -52,6 +50,28 @@ import {
 
 import './styles.scss'
 
+const getGroupLink = (item: NavigationGroupType) =>
+    hasNavigationGroupItems(item) ? findActiveNavigationItemOfNavGroup(item.items)?.href : item.href
+
+const SectionMenu = ({ group }: { group: NavigationGroupType }) => {
+    const [searchText, setSearchText] = useState('')
+    const navItems = useMemo(() => filterNavigationItems(group.items, searchText), [group, searchText])
+
+    return (
+        <div className="flex-grow-1 flexbox-col dc__gap-16 p-16 dc__overflow-auto">
+            <p className="m-0 fs-16 lh-1-5 fw-7 text__white font-merriweather">{group.title}</p>
+            <SearchBar variant="sidenav" initialSearchText={searchText} handleSearchChange={setSearchText} />
+            <div className="flex-grow-1 dc__overflow-auto">
+                {navItems.length ? (
+                    navItems.map((item) => <NavItem key={item.id} {...item} hasSearchText={!!searchText} />)
+                ) : (
+                    <span className="fs-13 lh-20 text__sidenav">No matching results</span>
+                )}
+            </div>
+        </div>
+    )
+}
+
 export const Navigation = ({
     showStackManager = false,
     isAirgapped,
@@ -61,8 +81,6 @@ export const Navigation = ({
     pageState,
 }: NavigationProps) => {
     // STATES
-    const [hoveredNavGroup, setHoveredNavGroup] = useState<NavigationGroupType | null>(null)
-    const [searchText, setSearchText] = useState('')
     const [showCommandBar, setShowCommandBar] = useState(false)
 
     // HOOKS
@@ -72,7 +90,6 @@ export const Navigation = ({
     // REFS
     const securityTrivyModuleTimeout = useRef<NodeJS.Timeout>(null)
     const securityClairModuleTimeout = useRef<NodeJS.Timeout>(null)
-    const timeoutRef = useRef<NodeJS.Timeout>(null)
 
     useEffect(
         () => () => {
@@ -153,22 +170,6 @@ export const Navigation = ({
         [NAVIGATION_LIST, pathname],
     )
 
-    const selectedExpandableNavGroup = useMemo(
-        () => (hasNavigationGroupItems(selectedNavGroup) ? selectedNavGroup : null),
-        [selectedNavGroup],
-    )
-
-    // The current navigation group is the one that is hovered or the one that is active, \
-    // this is used to determine which nav group items are to be shown in expanded state.
-    const currentNavGroup = hoveredNavGroup || selectedExpandableNavGroup
-    const isExpanded = !!hoveredNavGroup
-
-    const navItems = useMemo<NavigationGroupType['items']>(
-        () =>
-            hasNavigationGroupItems(currentNavGroup) ? filterNavigationItems(currentNavGroup.items, searchText) : [],
-        [currentNavGroup, searchText],
-    )
-
     // HANDLERS
     const handleNavGroupClick =
         (navItem: NavigationGroupType): NavGroupProps['onClick'] =>
@@ -185,54 +186,10 @@ export const Navigation = ({
                 category: 'Navigation',
                 action: `nav-${navItem.id}`,
             })
-
-            if (!hasNavigationGroupItems(navItem)) {
-                setHoveredNavGroup(null)
-                setSearchText('')
-                return
-            }
-
-            setHoveredNavGroup(navItem)
-            setSearchText('')
         }
-
-    const handleCloseExpandedNavigation =
-        (forceClose = false) =>
-        () => {
-            if (searchText && !forceClose) {
-                return
-            }
-            setHoveredNavGroup(null)
-            setSearchText('')
-        }
-
-    const handleNavGroupHover =
-        (navGroup: NavigationGroupType & { items: NonNullable<NavigationGroupType['items']> }) =>
-        (isHovered: boolean) => {
-            clearTimeout(timeoutRef.current)
-
-            if (isHovered) {
-                if (!hoveredNavGroup) {
-                    setHoveredNavGroup(navGroup)
-                    return
-                }
-
-                timeoutRef.current = setTimeout(() => {
-                    setHoveredNavGroup(navGroup)
-                    setSearchText('')
-                }, 50)
-            }
-        }
-
-    const handleOpenExpandedNavigation = (e: MouseEvent<HTMLDivElement>) => {
-        if (!hoveredNavGroup && e.target === e.currentTarget) {
-            setHoveredNavGroup(selectedExpandableNavGroup)
-        }
-    }
 
     const handleOpenCommandBar = () => {
         setShowCommandBar(true)
-        handleCloseExpandedNavigation(true)()
         handleAnalyticsEvent({
             category: 'command-bar-button',
             action: 'command-bar-button-click',
@@ -246,15 +203,11 @@ export const Navigation = ({
     return (
         <>
             <div className="navigation dc__position-rel">
-                <nav
-                    className={`navigation__default dc__position-rel dc__grid dc__overflow-hidden h-100 ${isExpanded ? 'is-expanded' : ''}`}
-                    onMouseEnter={handleOpenExpandedNavigation}
-                >
+                <nav aria-label="Main navigation" className="navigation__default dc__position-rel dc__grid">
                     <NavigationLogo />
                     <NavGroup
                         title="Search"
                         icon="ic-magnifying-glass"
-                        isExpanded={isExpanded}
                         onClick={handleOpenCommandBar}
                         showTooltip
                         tooltip={
@@ -264,7 +217,6 @@ export const Navigation = ({
                                 <KeyboardShortcut keyboardKey="K" />
                             </span>
                         }
-                        onHover={handleCloseExpandedNavigation(true)}
                     />
                     {NAVIGATION_LIST.map((item) => (
                         <NavGroup
@@ -272,20 +224,10 @@ export const Navigation = ({
                             title={item.title}
                             icon={item.icon}
                             disabled={item.disabled}
-                            isExpanded={isExpanded}
-                            isSelected={hoveredNavGroup?.id === item.id || selectedNavGroup?.id === item.id}
+                            isSelected={selectedNavGroup?.id === item.id}
                             onClick={handleNavGroupClick(item)}
-                            to={
-                                hasNavigationGroupItems(item)
-                                    ? findActiveNavigationItemOfNavGroup(item.items)?.href
-                                    : item.href
-                            }
-                            onHover={
-                                hasNavigationGroupItems(item)
-                                    ? handleNavGroupHover(item)
-                                    : handleCloseExpandedNavigation(true)
-                            }
-                            showTooltip={item.disabled}
+                            to={getGroupLink(item)}
+                            showTooltip
                         />
                     ))}
 
@@ -294,8 +236,6 @@ export const Navigation = ({
                             title="Stack Manager"
                             icon="ic-stack"
                             to={ROUTER_URLS.STACK_MANAGER.ABOUT}
-                            isExpanded={isExpanded}
-                            onHover={handleCloseExpandedNavigation(true)}
                             showTooltip
                         />
                     )}
@@ -305,9 +245,7 @@ export const Navigation = ({
                             key="upgrade-to-oss-plus"
                             title="Upgrade to OSS Plus"
                             icon="ic-arrow-up-circle-with-dot"
-                            isExpanded={isExpanded}
                             onClick={handleShowUpgradeToOSSPlusDialog}
-                            onHover={handleCloseExpandedNavigation(true)}
                             showTooltip
                             tooltip={
                                 <div className="flexbox-col dc__gap-2">
@@ -318,50 +256,28 @@ export const Navigation = ({
                         />
                     )}
                 </nav>
-                <AnimatePresence>
-                    {isExpanded && (
-                        <>
-                            <div
-                                className="navigation__expanded__backdrop dc__position-abs dc__top-0"
-                                onClick={handleCloseExpandedNavigation(true)}
-                                onMouseEnter={handleCloseExpandedNavigation(false)}
-                            />
-
-                            <motion.div
-                                initial={{ opacity: 0, x: 0 }}
-                                animate={{ opacity: 1, x: '100%' }}
-                                exit={{ opacity: 0, x: 0 }}
-                                transition={{ duration: 0.3, ease: 'easeOut' }}
-                                className="navigation__expanded h-100 dc__right-radius-8 flexbox-col dc__position-abs dc__top-0 dc__right-0"
-                            >
-                                <NavigationLogoExpanded />
-                                {currentNavGroup && (
-                                    <div className="flex-grow-1 flexbox-col dc__gap-16 p-16 dc__overflow-auto">
-                                        <p className="m-0 fs-16 lh-1-5 fw-7 text__white font-merriweather">
-                                            {currentNavGroup.title}
-                                        </p>
-                                        <SearchBar
-                                            key={currentNavGroup.id}
-                                            variant="sidenav"
-                                            initialSearchText={searchText}
-                                            handleSearchChange={setSearchText}
-                                            inputProps={{ autoFocus: true }}
-                                        />
-                                        <div className="flex-grow-1 dc__overflow-auto">
-                                            {navItems.length ? (
-                                                navItems.map((item) => (
-                                                    <NavItem key={item.title} {...item} hasSearchText={!!searchText} />
-                                                ))
-                                            ) : (
-                                                <span className="fs-13 lh-20 text__sidenav">No matching results</span>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-                            </motion.div>
-                        </>
+                <nav aria-label="Section navigation" className="navigation__expanded flexbox-col dc__right-radius-8">
+                    <NavigationLogoExpanded />
+                    {hasNavigationGroupItems(selectedNavGroup) ? (
+                        <SectionMenu key={selectedNavGroup.id} group={selectedNavGroup} />
+                    ) : (
+                        <div className="p-16 dc__overflow-auto">
+                            {NAVIGATION_LIST.map((item) => {
+                                const to = getGroupLink(item)
+                                return !item.disabled && to ? (
+                                    <Link
+                                        key={item.id}
+                                        to={to}
+                                        className="nav-item flex left px-8 py-6 br-4 fs-13 lh-20 text__sidenav"
+                                        onClick={handleNavGroupClick(item)}
+                                    >
+                                        {item.title}
+                                    </Link>
+                                ) : null
+                            })}
+                        </div>
                     )}
-                </AnimatePresence>
+                </nav>
             </div>
 
             {pageState === ViewType.FORM && (

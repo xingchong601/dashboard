@@ -22,7 +22,7 @@ export const TERMINAL_TEXT = {
     CASE_OF_ERROR: 'in case of no error.',
     POD_TERMINATED: 'Pod was terminated. Reason: ',
     INITIATE_CONNECTION: ' Initiate new connection',
-    OFFLINE_CHECK_CONNECTION: 'You’re offline. Please check your internet connection.',
+    OFFLINE_CHECK_CONNECTION: 'Cannot reach Devtron. Retrying automatically.',
     CONCURRENT_LIMIT_REACH: 'Concurrent connection limit reached.',
     TERMINATE_RETRY: 'Terminate all and retry',
 }

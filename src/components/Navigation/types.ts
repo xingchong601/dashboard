@@ -6,13 +6,11 @@ import { NavigationGroupType, NavigationItemType, SERVER_MODE } from '@devtron-l
 import { ViewType } from '@Config/constants'
 
 export interface NavGroupProps extends Pick<NavigationGroupType, 'icon' | 'title' | 'disabled'> {
-    isExpanded?: boolean
     isSelected?: boolean
     to?: NavLinkProps['to']
     onClick?: MouseEventHandler<HTMLButtonElement | HTMLAnchorElement>
     showTooltip?: boolean
     tooltip?: ReactNode
-    onHover?: (isHovered: boolean) => void
 }
 
 export type NavItemProps = NavigationItemType & {
